@@ -52,7 +52,7 @@ in place; `pr-pull` replaces it.
 
 The aim: when release X misbehaves, a user returns to the previous release P with
 one command. At each release the current formula is copied to `enkaidu@P.rb`, and
-only that one frozen copy is kept (`scripts/freeze-previous.sh`).
+only that one frozen copy is kept (`scripts/freeze_previous.sh`).
 
 Three choices shape it:
 

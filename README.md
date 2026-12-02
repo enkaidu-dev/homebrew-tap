@@ -83,7 +83,7 @@ Repository layout:
 |---|---|
 | `Formula/enkaidu.rb` | The current release |
 | `Formula/enkaidu@P.rb` | The frozen previous release (written by the script) |
-| `scripts/freeze-previous.sh` | Creates the frozen formula |
+| `scripts/freeze_previous.sh` | Creates the frozen formula |
 | `.github/workflows/tests.yml` | Builds and tests bottles on every PR |
 | `.github/workflows/publish.yml` | Publishes the bottles when a PR is labelled `pr-pull` |
 | `docs/*.mermaid` | The two diagrams below, as standalone files |
@@ -96,7 +96,7 @@ Blue border: you. Green border: automation. Amber hexagon: a decision.
 flowchart TD
     tag(["Tag release X in enkaidu-dev/enkaidu"]):::you
     branch["Create branch release/X in this repo"]:::you
-    freeze["Run scripts/freeze-previous.sh<br/>freezes the current release as enkaidu@P"]:::you
+    freeze["Run scripts/freeze_previous.sh<br/>freezes the current release as enkaidu@P"]:::you
     bump["Edit Formula/enkaidu.rb:<br/>new url and sha256"]:::you
     pr["Push the branch and open a PR"]:::you
     ci["tests.yml builds every formula in the PR<br/>on ubuntu, ubuntu-arm and macos-latest"]:::auto
@@ -135,7 +135,7 @@ flowchart TD
 3. **Freeze the current release**, before touching `enkaidu.rb`:
 
    ```sh
-   scripts/freeze-previous.sh
+   scripts/freeze_previous.sh
    git add Formula && git commit -m "Freeze enkaidu@P"
    ```
 
@@ -183,7 +183,7 @@ once confirmed.
 
 ```mermaid
 flowchart TD
-    start(["scripts/freeze-previous.sh"]):::you
+    start(["scripts/freeze_previous.sh"]):::you
     onmain{{"On the main branch?"}}:::gate
     read["Read version P from the url line<br/>of Formula/enkaidu.rb"]:::auto
     exists{{"Formula/enkaidu@P.rb already exists?"}}:::gate
@@ -226,5 +226,6 @@ Before and after, for P = 0.9.18:
 | Pushed to `main` by mistake | `git revert <sha>`, push, then redo it from a branch. |
 | The frozen formula fails in CI or in `pr-pull` | Release without it: delete `Formula/enkaidu@P.rb` and the `conflicts_with` line in `enkaidu.rb`, push, and sort out the freeze afterwards. |
 | The script refuses | It says why: on `main`, already frozen, or `enkaidu.rb` already edited. |
+| `brew style` fails on `scripts/freeze_previous.sh` | The tap lints scripts with ShellCheck (all optional checks on) and `shfmt`. Use `[[ ]]` for tests, braces on every variable (`${x}`), and no `if` or `for` blocks (`then` and `do` placement is enforced). Check locally with `shellcheck --enable=all scripts/freeze_previous.sh`; `brew style --fix` applies the formatting. |
 
 More background, and why the rollback is built this way: [DESIGN.md](DESIGN.md).
