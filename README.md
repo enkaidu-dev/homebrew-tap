@@ -69,6 +69,9 @@ brew uninstall enkaidu@0.9.18
 brew install enkaidu-dev/tap/enkaidu
 ```
 
+Because the two conflict, Homebrew refuses to install `enkaidu` while `enkaidu@0.9.18`
+is linked; uninstall one first.
+
 The frozen release is "keg-only": Homebrew installs it but does not put
 `enkaidu` on your PATH until you run `brew link --force`, which is why the
 current release is uninstalled first. To run it without linking, use
@@ -85,7 +88,7 @@ Repository layout:
 
 | Path | What it is |
 |---|---|
-| `Formula/enkaidu.rb` | The current release |
+| `Formula/enkaidu.rb` | The current release; carries `conflicts_with "enkaidu@P"` |
 | `Formula/enkaidu@P.rb` | The frozen previous release (written by the script) |
 | `scripts/freeze_previous.sh` | Creates the frozen formula |
 | `.github/workflows/tests.yml` | Builds and tests bottles on every PR |
@@ -143,9 +146,11 @@ flowchart TD
    git add Formula && git commit -m "Freeze enkaidu@P"
    ```
 
-   The script does not modify `enkaidu.rb`. It refuses to run on `main`, if
-   `enkaidu@P.rb` already exists, or if `enkaidu.rb` has uncommitted edits. It
-   deletes older `enkaidu@*.rb` files; pass `--keep-older` to keep them.
+   The script also adds `conflicts_with "enkaidu@P"` to `enkaidu.rb` (replacing
+   the previous release's line); CI needs it, see [DESIGN.md](DESIGN.md). It
+   refuses to run on `main`, if `enkaidu@P.rb` already exists, or if `enkaidu.rb`
+   has uncommitted edits. It deletes older `enkaidu@*.rb` files; pass
+   `--keep-older` to keep them.
 
 4. **Point `Formula/enkaidu.rb` at X.** Change the version in `url`, then paste
    the checksum printed by `ops sum` into `sha256`. Leave the `bottle do` block
@@ -194,6 +199,7 @@ flowchart TD
     dirty{{"Formula/enkaidu.rb has uncommitted edits?"}}:::gate
     abort(["Stop with an error, change nothing"]):::stop
     copy["Write Formula/enkaidu@P.rb:<br/>class EnkaiduATP, no bottle block,<br/>keg_only :versioned_formula"]:::auto
+    conf["Formula/enkaidu.rb:<br/>set conflicts_with enkaidu@P"]:::auto
     prune["Delete older Formula/enkaidu@*.rb<br/>unless --keep-older"]:::auto
     next(["You set the new url and sha256, then commit"]):::you
 
@@ -203,7 +209,7 @@ flowchart TD
     exists -- yes --> abort
     exists -- no --> dirty
     dirty -- yes --> abort
-    dirty -- no --> copy --> prune --> next
+    dirty -- no --> copy --> conf --> prune --> next
 
     classDef you stroke:#2563eb,stroke-width:2px
     classDef auto stroke:#16a34a,stroke-width:2px
@@ -215,7 +221,7 @@ Before and after, for P = 0.9.18:
 
 | | Before | After |
 |---|---|---|
-| `Formula/enkaidu.rb` | version 0.9.18, bottle block | unchanged |
+| `Formula/enkaidu.rb` | version 0.9.18, bottle block | same, plus `conflicts_with "enkaidu@0.9.18"` |
 | `Formula/enkaidu@0.9.18.rb` | does not exist | class `EnkaiduAT0918`, no bottle block, `keg_only :versioned_formula` |
 | `Formula/enkaidu@<older>.rb` | may exist | deleted |
 
@@ -228,8 +234,9 @@ Before and after, for P = 0.9.18:
 | `brew linkage --test` fails with "Indirect dependencies with linkage" | The binary links libraries that are not declared. Add a `depends_on` for each one listed (this is how `openssl@4` and `zlib-ng-compat` got there). It returns whenever Homebrew moves a library to a new major version. |
 | Pushed to `main` by mistake | `git revert <sha>`, push, then redo it from a branch. |
 | The frozen formula fails in CI or in `pr-pull` | Release without it: delete `Formula/enkaidu@P.rb`, push, and sort out the freeze afterwards. |
-| The script refuses | It says why: on `main`, already frozen, `enkaidu.rb` already edited, or `enkaidu.rb` still has a `conflicts_with` line (delete it; an earlier version of the script added one). |
-| `brew style` says versioned formulae should not use `conflicts_with` | Use `keg_only :versioned_formula` instead. The script does this. |
+| The script refuses | It says why: on `main`, already frozen, or `enkaidu.rb` already edited. |
+| `brew style` says versioned formulae should not use `conflicts_with` | It is in `enkaidu@P.rb`. Only `enkaidu.rb` may have it; the frozen copy uses `keg_only :versioned_formula`. Delete the line from the frozen file. |
+| Install of `enkaidu` fails with "Could not symlink bin/enkaidu ... belongs to enkaidu@P" | `enkaidu.rb` lacks `conflicts_with "enkaidu@P"` (or names the wrong version). test-bot only unlinks the frozen formula if the current one declares the conflict. |
 | `brew style` fails on `scripts/freeze_previous.sh` | The tap lints scripts with ShellCheck (all optional checks on) and `shfmt`. Use `[[ ]]` for tests, braces on every variable (`${x}`), and no `if` or `for` blocks (`then` and `do` placement is enforced). Check locally with `shellcheck --enable=all scripts/freeze_previous.sh`; `brew style --fix` applies the formatting. |
 
 More background, and why the rollback is built this way: [DESIGN.md](DESIGN.md).

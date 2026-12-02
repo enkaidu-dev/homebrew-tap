@@ -66,8 +66,19 @@ Three choices shape it:
    limited to homebrew-core, but the style rule is not, and an earlier version of
    this design that used `conflicts_with` failed CI on it. The cost: after
    installing the frozen formula the user must run `brew link --force`.
-3. **`enkaidu.rb` is not touched.** A keg-only formula is never linked, so it cannot
-   clash with `enkaidu`, and nothing in the current formula needs to mention it.
+3. **`enkaidu.rb` names the frozen formula** with `conflicts_with "enkaidu@P"`.
+   Homebrew links a keg-only versioned formula automatically when it is installed
+   on request and no sibling is installed (`auto_link_versioned_keg_only?` in
+   `formula_installer.rb`). In CI the frozen formula is installed first, on a clean
+   runner, so it is linked; installing `enkaidu` then fails with "Could not
+   symlink bin/enkaidu ... belongs to enkaidu@P". test-bot unlinks everything in
+   the tested formula's `conflicts` list before building it, so declaring the
+   conflict on the current formula fixes this. The style rule against
+   `conflicts_with` applies only to versioned formulae, so `enkaidu.rb` may carry it.
+   Newer Homebrew also unlinks related versioned formulae by itself when linking
+   (`Homebrew::Unlink.unlink_link_overwrite_formulae`), which would make the line
+   redundant; the CI run that failed did not do this. Which release added it is
+   unchecked.
 
 Limits:
 
@@ -102,8 +113,10 @@ The first release that uses it should confirm:
 
 1. `brew pr-pull` publishes bottles for `enkaidu@P`. Homebrew's documentation does
    not say how an `@` in a formula name appears in the bottle URL and asset name.
-2. `brew audit` accepts `keg_only :versioned_formula` in this tap (`brew style` already does).
-3. The commands in the README's "Rolling back" section work on macOS and on Linux.
+2. With `conflicts_with "enkaidu@P"` in `enkaidu.rb`, test-bot builds both formulae
+   on all three runners. This is derived from Homebrew's source, not yet run.
+3. `brew audit` accepts `keg_only :versioned_formula` in this tap (`brew style` already does).
+4. The commands in the README's "Rolling back" section work on macOS and on Linux.
 
 If the first of these fails, release without the frozen formula (see the README's
 troubleshooting table) and fix it separately.
