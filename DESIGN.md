@@ -60,15 +60,14 @@ Three choices shape it:
    bottle's file name, and the tarball's top folder is `enkaidu/0.9.17/`, which a
    formula called `enkaidu@0.9.17` cannot use. So the copy has its bottle block
    removed, and CI builds new bottles for it in the release PR.
-2. **It is not keg-only.** The rule that versioned formulae must be keg-only is
-   enforced only in homebrew-core (`audit_versioned_keg_only` returns early for any
-   other tap). Here the two formulae declare `conflicts_with` on each other, so the
-   user swaps them with an uninstall and an install, and the `enkaidu` command
-   works straight away.
-3. **The conflict is declared on both sides.** If only one side declared it, the
-   other direction would fail with a symlink error instead of a clear message. The
-   script keeps `conflicts_with "enkaidu@P"` in `enkaidu.rb` up to date, in a file
-   that is edited at every release anyway.
+2. **It is keg-only.** `brew style` rejects `conflicts_with` in a versioned
+   formula (`FormulaAudit/Conflicts`) and asks for `keg_only :versioned_formula`.
+   This applies in every tap. The separate audit that requires `keg_only` is
+   limited to homebrew-core, but the style rule is not, and an earlier version of
+   this design that used `conflicts_with` failed CI on it. The cost: after
+   installing the frozen formula the user must run `brew link --force`.
+3. **`enkaidu.rb` is not touched.** A keg-only formula is never linked, so it cannot
+   clash with `enkaidu`, and nothing in the current formula needs to mention it.
 
 Limits:
 
@@ -103,7 +102,7 @@ The first release that uses it should confirm:
 
 1. `brew pr-pull` publishes bottles for `enkaidu@P`. Homebrew's documentation does
    not say how an `@` in a formula name appears in the bottle URL and asset name.
-2. `brew style` and `brew audit` accept the `conflicts_with ... because:` wording.
+2. `brew audit` accepts `keg_only :versioned_formula` in this tap (`brew style` already does).
 3. The commands in the README's "Rolling back" section work on macOS and on Linux.
 
 If the first of these fails, release without the frozen formula (see the README's

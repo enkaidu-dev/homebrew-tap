@@ -4,11 +4,11 @@
 # Run on a release branch, before editing Formula/enkaidu.rb for the new version.
 # Freezes the released formula so users can roll back to it:
 #   Formula/enkaidu@<version>.rb  new; class EnkaiduAT<digits>, no bottle block,
-#                                 conflicts_with "enkaidu"
-#   Formula/enkaidu.rb            gets conflicts_with "enkaidu@<version>"
+#                                 keg_only :versioned_formula
 #   Formula/enkaidu@<older>.rb    deleted, unless --keep-older is given
-# Changes are left uncommitted. Refuses to run on main, when the frozen file
-# already exists, or when Formula/enkaidu.rb has uncommitted edits.
+# Formula/enkaidu.rb is not modified. Changes are left uncommitted. Refuses to run
+# on main, when the frozen file already exists, or when Formula/enkaidu.rb has
+# uncommitted edits.
 
 set -euo pipefail
 
@@ -28,23 +28,22 @@ cd "$(dirname "${0}")/.."
 main=Formula/enkaidu.rb
 [[ -f "${main}" ]] || die "${main} not found"
 
-# rewrite SRC DEST CONFLICT STRIP_BOTTLE CLASS
-#   1. Drop the bottle block when STRIP_BOTTLE is 1.
-#   2. Drop any existing conflicts_with line (and the blank line after it).
-#   3. Insert conflicts_with CONFLICT, then a blank line, before "def install".
-#   4. Rename "class Enkaidu" to CLASS when CLASS is not empty.
+# rewrite SRC DEST CLASS
+#   1. Drop the bottle block and the blank line after it.
+#   2. Insert keg_only :versioned_formula, then a blank line, before the first depends_on.
+#   3. Rename "class Enkaidu" to CLASS.
 rewrite() {
-  awk -v conflict="${3}" -v strip="${4}" -v cls="${5}" '
+  awk -v cls="${3}" '
     skipblank && $0 == "" { skipblank = 0; next }
     { skipblank = 0 }
-    strip == 1 && /^  bottle do$/ { inbottle = 1 }
+    /^  bottle do$/ { inbottle = 1 }
     inbottle { if ($0 == "  end") { inbottle = 0; skipblank = 1 }; next }
-    /^  conflicts_with / { skipblank = 1; next }
-    /^  def install$/ {
-      print "  conflicts_with \"" conflict "\", because: \"both install an enkaidu binary\""
+    /^  depends_on / && !placed {
+      print "  keg_only :versioned_formula"
       print ""
+      placed = 1
     }
-    cls != "" && /^class Enkaidu < Formula$/ { print "class " cls " < Formula"; next }
+    /^class Enkaidu < Formula$/ { print "class " cls " < Formula"; next }
     { print }
   ' "${1}" >"${2}"
 }
@@ -61,26 +60,19 @@ git diff --quiet HEAD -- "${main}" || die "${main} has uncommitted edits; run th
 
 cls="EnkaiduAT$(printf %s "${ver}" | tr -d .)"
 tmp_frozen=$(mktemp "${TMPDIR:-/tmp}/freeze.XXXXXX")
-tmp_main=$(mktemp "${TMPDIR:-/tmp}/freeze.XXXXXX")
-trap 'rm -f "${tmp_frozen}" "${tmp_main}"' EXIT
+trap 'rm -f "${tmp_frozen}"' EXIT
 
-rewrite "${main}" "${tmp_frozen}" enkaidu 1 "${cls}"
-rewrite "${main}" "${tmp_main}" "enkaidu@${ver}" 0 ""
+rewrite "${main}" "${tmp_frozen}" "${cls}"
 
-count_frozen=$(grep -c '^  conflicts_with ' "${tmp_frozen}" || true)
-count_main=$(grep -c '^  conflicts_with ' "${tmp_main}" || true)
+count_keg=$(grep -c '^  keg_only :versioned_formula$' "${tmp_frozen}" || true)
 
 grep -q "^class ${cls} < Formula\$" "${tmp_frozen}" || die "class rename failed"
 grep -q '^  bottle do$' "${tmp_frozen}" && die "bottle block not removed"
-grep -qF '  conflicts_with "enkaidu", because:' "${tmp_frozen}" || die "conflicts_with missing in frozen copy"
-grep -qF "  conflicts_with \"enkaidu@${ver}\", because:" "${tmp_main}" || die "conflicts_with missing in ${main}"
-[[ "${count_frozen}" -eq 1 ]] || die "unexpected conflicts_with count in frozen copy"
-[[ "${count_main}" -eq 1 ]] || die "unexpected conflicts_with count in ${main}"
+grep -q '^  conflicts_with ' "${tmp_frozen}" && die "unexpected conflicts_with in ${main}; versioned formulae must not use it"
+[[ "${count_keg}" -eq 1 ]] || die "keg_only not inserted exactly once"
 
 cp "${tmp_frozen}" "${frozen}"
-cat "${tmp_main}" >"${main}"
 echo "created ${frozen} (class ${cls})"
-echo "updated ${main}: conflicts_with \"enkaidu@${ver}\""
 
 [[ "${keep_older}" -eq 1 ]] || find Formula -maxdepth 1 -name 'enkaidu@*.rb' ! -path "${frozen}" -print -delete | sed 's/^/removed /'
 
