@@ -28,96 +28,203 @@ Or, in a `brew bundle` `Brewfile`:
 
 ```ruby
 tap "enkaidu-dev/tap"
-brew "<formula>"
+brew "enkaidu"
 ```
 
-## Development
+### Prebuilt or built from source?
 
-### Releasing a new version
+Most installs download a prebuilt binary (a Homebrew "bottle"). Others compile
+Enkaidu on the spot, which pulls in Crystal and Node and takes a while.
 
-1. Bump `url`/`sha256` in `Formula/enkaidu.rb` (or bump `revision` for a
-   rebuild with no source change, e.g. retroactively adding bottles).
-2. Push to a branch, open a PR against `main`.
-3. Wait for `tests.yml` to go green on **all** matrix jobs (Linux x86_64/arm64,
-   macOS arm64/x86_64) — check the PR's checks tab.
-4. Label the PR `pr-pull`. **Do this only after step 3** — labeling early
-   fails since there are no bottle artifacts yet.
-5. `publish.yml` runs automatically: uploads bottles to GitHub Packages,
-   writes the `bottle do...end` block into the formula, pushes to `main`,
-   and auto-closes the PR.
+| Platform | Install |
+|---|---|
+| Linux, x86_64 or arm64, any distribution Homebrew supports | Prebuilt |
+| macOS on Apple Silicon, at the version `macos-latest` runs (macOS 26 Tahoe today) | Prebuilt |
+| macOS on Apple Silicon, newer than that | Prebuilt, seen working (Homebrew poured the older bottle) |
+| macOS on Apple Silicon, older than that | Built from source (expected) |
+| macOS on Intel | Built from source |
 
-If `pr-pull` fails (e.g. labeled too early), remove the label, confirm
-`tests.yml` is fully green, then re-add it to retry.
+[DESIGN.md](DESIGN.md) explains why.
 
-### How it works
+## Rolling back to the previous release
 
-`tests.yml` (`brew test-bot`) builds the formula from source on each
-matrix runner and uploads the result as a bottle artifact. `publish.yml`
-(`brew pr-pull`), triggered by the `pr-pull` label, picks up those
-artifacts, uploads them to GitHub Packages, rewrites the formula with the
-resulting `bottle do...end` block, and pushes straight to `main`.
+The previous release stays installable as `enkaidu@<version>`. Only the most
+recent previous release is kept.
+
+```sh
+brew update
+brew uninstall enkaidu
+brew install enkaidu-dev/tap/enkaidu@0.9.18
+```
+
+The version above is an example. To see which one exists, look in the tap's
+[Formula folder](https://github.com/enkaidu-dev/homebrew-tap/tree/main/Formula)
+or run `ls "$(brew --repository enkaidu-dev/tap)/Formula"`.
+
+To go forward again:
+
+```sh
+brew uninstall enkaidu@0.9.18
+brew install enkaidu-dev/tap/enkaidu
+```
+
+The two cannot be installed together (both provide the `enkaidu` command), and
+`brew upgrade` leaves the frozen one alone.
+
+## Releasing a new version
+
+Notes for the maintainer. **X** is the new version, **P** the version that is
+released now. Example: releasing 0.9.19 while 0.9.18 is current, X = 0.9.19 and
+P = 0.9.18.
+
+Repository layout:
+
+| Path | What it is |
+|---|---|
+| `Formula/enkaidu.rb` | The current release |
+| `Formula/enkaidu@P.rb` | The frozen previous release (written by the script) |
+| `scripts/freeze-previous.sh` | Creates the frozen formula |
+| `.github/workflows/tests.yml` | Builds and tests bottles on every PR |
+| `.github/workflows/publish.yml` | Publishes the bottles when a PR is labelled `pr-pull` |
+| `docs/*.mermaid` | The two diagrams below, as standalone files |
+
+### The flow
+
+Blue border: you. Green border: automation. Amber hexagon: a decision.
 
 ```mermaid
-sequenceDiagram
-    participant You
-    participant PR as PR (formula change)
-    participant CI as tests.yml (test-bot)
-    participant Pub as publish.yml (pr-pull)
-    participant GHP as GitHub Packages
-    participant User as brew install
+flowchart TD
+    tag(["Tag release X in enkaidu-dev/enkaidu"]):::you
+    branch["Create branch release/X in this repo"]:::you
+    freeze["Run scripts/freeze-previous.sh<br/>freezes the current release as enkaidu@P"]:::you
+    bump["Edit Formula/enkaidu.rb:<br/>new url and sha256"]:::you
+    pr["Push the branch and open a PR"]:::you
+    ci["tests.yml builds every formula in the PR<br/>on ubuntu, ubuntu-arm and macos-latest"]:::auto
+    green{{"All three runners green?"}}:::gate
+    fix["Fix the cause and push again"]:::you
+    label["Add the pr-pull label"]:::you
+    pub["publish.yml runs brew pr-pull:<br/>uploads bottles to GitHub Releases,<br/>writes bottle blocks, pushes to main"]:::auto
+    ok{{"pr-pull succeeded?"}}:::gate
+    retry["Remove the label, fix the cause,<br/>add the label again"]:::you
+    done(["main has enkaidu X and enkaidu@P, both bottled"]):::auto
 
-    You->>PR: bump url/sha256 or revision
-    PR->>CI: triggers on push/PR
-    par per matrix OS
-        CI->>CI: macos-latest (arm64): build + bottle
-        CI->>CI: macos-15-intel (x86_64): build + bottle
-        CI->>CI: ubuntu-latest (x86_64): build + bottle
-        CI->>CI: ubuntu-24.04-arm (arm64): build + bottle
-    end
-    CI-->>PR: upload bottles as artifacts
+    tag --> branch --> freeze --> bump --> pr --> ci --> green
+    green -- no --> fix --> ci
+    green -- yes --> label --> pub --> ok
+    ok -- no --> retry --> label
+    ok -- yes --> done
 
-    You->>PR: label "pr-pull" (after CI is green)
-    PR->>Pub: triggers on label
-    Pub->>Pub: download artifacts
-    Pub->>GHP: upload bottles
-    Pub->>PR: rewrite enkaidu.rb with bottle do...end
-    Pub->>PR: commit + push to main
-
-    User->>User: brew install enkaidu
-    alt OS/arch matches bottle hash
-        User->>GHP: download prebuilt bottle
-    else no match
-        User->>User: build from source
-    end
+    classDef you stroke:#2563eb,stroke-width:2px
+    classDef auto stroke:#16a34a,stroke-width:2px
+    classDef gate stroke:#d97706,stroke-width:3px
 ```
 
-Once a bottle hash matches the installer's OS/arch, `brew install` skips
-compiling Crystal/Node entirely and just downloads the binary.
+### Checklist
 
-### macOS vs Linux bottle matching
+1. **Tag and publish X** in `enkaidu-dev/enkaidu`. The formula downloads that
+   tag's tarball.
 
-- **macOS bottles are tagged per OS version** (e.g. `arm64_sequoia`). A bottle
-  built on `macos-15` only matches users on macOS 15. New major macOS
-  release → no match → falls back to source build until we rebuild bottles
-  for it. `check-new-macos.yml` runs monthly to detect this and open a PR
-  automatically (see below).
-- **Linux bottles are tagged by arch only** (`x86_64_linux`, `arm64_linux`),
-  not distro or version. Homebrew on Linux doesn't link against host system
-  libraries (besides glibc/gcc), so one bottle from `ubuntu-latest` covers
-  Ubuntu, Debian, Fedora, etc. No per-distro CI matrix needed.
+2. **Branch from an up-to-date `main`.** Never commit to `main`: the PR is what
+   triggers the builds.
 
-### `macos-latest` is a rolling alias — handle with care
+   ```sh
+   git switch main && git pull
+   git switch -c release/X
+   ```
 
-GitHub silently repoints `macos-latest` to newer macOS versions over time
-(it's how `macos-13` got Intel support quietly deprecated under us). We
-intentionally left `macos-latest` unpinned so bottles auto-track new
-arm64 macOS releases, but it's worth periodically confirming what it
-currently resolves to via the GitHub Actions runner-images changelog.
+3. **Freeze the current release**, before touching `enkaidu.rb`:
 
-### Auto-detecting new macOS releases
+   ```sh
+   scripts/freeze-previous.sh
+   git add Formula && git commit -m "Freeze enkaidu@P"
+   ```
 
-`check-new-macos.yml` runs monthly (and on demand) on `macos-latest`,
-compares the runner's macOS major version against `.macos-version-tracked`,
-and if newer, bumps `revision` and opens a PR — feeding the same
-`tests.yml`/`publish.yml` pipeline above. It stops short of auto-labeling
-`pr-pull`, so a human still confirms CI is green before bottles publish.
+   The script refuses to run on `main`, if `enkaidu@P.rb` already exists, or if
+   `enkaidu.rb` has uncommitted edits. It deletes older `enkaidu@*.rb` files;
+   pass `--keep-older` to keep them.
+
+4. **Point `Formula/enkaidu.rb` at X.** Change the version in `url`, then paste
+   the checksum printed by `ops sum` into `sha256`. Leave the `bottle do` block
+   as it is: `pr-pull` rewrites it.
+
+5. **Commit, push, open the PR** against `main`:
+
+   ```sh
+   git commit -am "Release X with bottle"
+   git push -u origin release/X
+   ```
+
+6. **Wait for `tests.yml`.** All three jobs (`ubuntu-latest`,
+   `ubuntu-24.04-arm`, `macos-latest`) must be green. Each builds both
+   `enkaidu` and `enkaidu@P`, so expect roughly double the old build time.
+
+7. **Add the `pr-pull` label**, and only after step 6. Labelling early fails,
+   because the bottle artifacts do not exist yet.
+
+8. **Check the result.** The `brew pr-pull` run is green; after
+   `git switch main && git pull` the bot's commits have added bottle blocks to
+   both formulae; this repo's Releases page has a new release for each.
+
+9. **Smoke-test** on a machine that has the tap:
+
+   ```sh
+   brew update && brew upgrade enkaidu && enkaidu --help
+   brew uninstall enkaidu && brew install enkaidu-dev/tap/enkaidu@P && enkaidu --help
+   brew uninstall enkaidu@P && brew install enkaidu-dev/tap/enkaidu
+   ```
+
+   Watch that each install downloads a bottle instead of compiling.
+
+The first release that freezes a formula is the first time that path runs in CI.
+Check the "Open items" list in [DESIGN.md](DESIGN.md) afterwards and delete it
+once confirmed.
+
+### What the freeze script does
+
+```mermaid
+flowchart TD
+    start(["scripts/freeze-previous.sh"]):::you
+    onmain{{"On the main branch?"}}:::gate
+    read["Read version P from the url line<br/>of Formula/enkaidu.rb"]:::auto
+    exists{{"Formula/enkaidu@P.rb already exists?"}}:::gate
+    dirty{{"Formula/enkaidu.rb has uncommitted edits?"}}:::gate
+    abort(["Stop with an error, change nothing"]):::stop
+    copy["Write Formula/enkaidu@P.rb:<br/>class EnkaiduATP, no bottle block,<br/>conflicts_with enkaidu"]:::auto
+    main["Update Formula/enkaidu.rb:<br/>conflicts_with enkaidu@P"]:::auto
+    prune["Delete older Formula/enkaidu@*.rb<br/>unless --keep-older"]:::auto
+    next(["You set the new url and sha256, then commit"]):::you
+
+    start --> onmain
+    onmain -- yes --> abort
+    onmain -- no --> read --> exists
+    exists -- yes --> abort
+    exists -- no --> dirty
+    dirty -- yes --> abort
+    dirty -- no --> copy --> main --> prune --> next
+
+    classDef you stroke:#2563eb,stroke-width:2px
+    classDef auto stroke:#16a34a,stroke-width:2px
+    classDef gate stroke:#d97706,stroke-width:3px
+    classDef stop stroke:#dc2626,stroke-width:2px
+```
+
+Before and after, for P = 0.9.18:
+
+| | Before | After |
+|---|---|---|
+| `Formula/enkaidu.rb` | version 0.9.18, bottle block | same, plus `conflicts_with "enkaidu@0.9.18"` |
+| `Formula/enkaidu@0.9.18.rb` | does not exist | class `EnkaiduAT0918`, no bottle block, `conflicts_with "enkaidu"` |
+| `Formula/enkaidu@<older>.rb` | may exist | deleted |
+
+### When something goes wrong
+
+| Symptom | Cause and fix |
+|---|---|
+| `pr-pull` fails, "no artifacts" | Labelled before CI finished. Remove the label, wait for green, add it again. |
+| `has unbottled dependencies, so a bottle will not be built` | A `depends_on` formula has no bottle for that runner's OS and architecture. The log does not say which; check each with `brew info`. |
+| `brew linkage --test` fails with "Indirect dependencies with linkage" | The binary links libraries that are not declared. Add a `depends_on` for each one listed (this is how `openssl@4` and `zlib-ng-compat` got there). It returns whenever Homebrew moves a library to a new major version. |
+| Pushed to `main` by mistake | `git revert <sha>`, push, then redo it from a branch. |
+| The frozen formula fails in CI or in `pr-pull` | Release without it: delete `Formula/enkaidu@P.rb` and the `conflicts_with` line in `enkaidu.rb`, push, and sort out the freeze afterwards. |
+| The script refuses | It says why: on `main`, already frozen, or `enkaidu.rb` already edited. |
+
+More background, and why the rollback is built this way: [DESIGN.md](DESIGN.md).
