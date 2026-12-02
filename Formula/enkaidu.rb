@@ -9,10 +9,10 @@ class Enkaidu < Formula
   license "MPL-2.0"
 
   bottle do
-    root_url "https://github.com/enkaidu-dev/homebrew-tap/releases/download/enkaidu-0.9.18"
-    sha256 arm64_tahoe:  "7fc39e8ae4dd38670d64aa715b0b7feb348ebaee9b80e274e553db0f65cefc25"
-    sha256 arm64_linux:  "1d2890ce279f07db46363b8ac3c355113d0b9020358eb109dd208fb150bd45cd"
-    sha256 x86_64_linux: "7ac3f27fcc35e4a7afa5c4d54ef15a2dcd9fb848fb89b6dc064fb422d92261ba"
+    root_url "https://github.com/enkaidu-dev/homebrew-tap/releases/download/enkaidu-0.9.19"
+    sha256 arm64_tahoe:  "34ff4f3d36091f6962f15faae6c531873a84ace38819a2b9068dd8ed24d373fc"
+    sha256 arm64_linux:  "07ae7a5c0ac5305306adc3f22b22e70609bfd11a206c17d110f5340af703be52"
+    sha256 x86_64_linux: "fe81c007d1980bc1dd720533a3d2c5df81d6e9c89684e5fc81eca6750db21628"
   end
 
   depends_on "crystal" => :build
