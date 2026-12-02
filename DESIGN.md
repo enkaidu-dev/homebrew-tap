@@ -60,25 +60,23 @@ Three choices shape it:
    bottle's file name, and the tarball's top folder is `enkaidu/0.9.17/`, which a
    formula called `enkaidu@0.9.17` cannot use. So the copy has its bottle block
    removed, and CI builds new bottles for it in the release PR.
-2. **It is keg-only.** `brew style` rejects `conflicts_with` in a versioned
-   formula (`FormulaAudit/Conflicts`) and asks for `keg_only :versioned_formula`.
-   This applies in every tap. The separate audit that requires `keg_only` is
-   limited to homebrew-core, but the style rule is not, and an earlier version of
-   this design that used `conflicts_with` failed CI on it. The cost: after
-   installing the frozen formula the user must run `brew link --force`.
-3. **`enkaidu.rb` names the frozen formula** with `conflicts_with "enkaidu@P"`.
-   Homebrew links a keg-only versioned formula automatically when it is installed
-   on request and no sibling is installed (`auto_link_versioned_keg_only?` in
-   `formula_installer.rb`). In CI the frozen formula is installed first, on a clean
-   runner, so it is linked; installing `enkaidu` then fails with "Could not
-   symlink bin/enkaidu ... belongs to enkaidu@P". test-bot unlinks everything in
-   the tested formula's `conflicts` list before building it, so declaring the
-   conflict on the current formula fixes this. The style rule against
-   `conflicts_with` applies only to versioned formulae, so `enkaidu.rb` may carry it.
-   Newer Homebrew also unlinks related versioned formulae by itself when linking
-   (`Homebrew::Unlink.unlink_link_overwrite_formulae`), which would make the line
-   redundant; the CI run that failed did not do this. Which release added it is
-   unchecked.
+2. **The two formulae declare a conflict with each other.** Both install
+   `bin/enkaidu`. `brew audit` demands that each side of a conflict names the
+   other ("should also have a conflict declared"). So `enkaidu.rb` has
+   `conflicts_with "enkaidu@P"` and `enkaidu@P.rb` has `conflicts_with "enkaidu"`.
+3. **`brew style` is told to allow it.** The RuboCop cop `FormulaAudit/Conflicts`
+   rejects `conflicts_with` in any versioned formula, in every tap, unless the
+   formula is listed in the tap's
+   `style_exceptions/versioned_formulae_conflicts_allowlist.json` (a JSON array of
+   formula names). The script rewrites that file at each release.
+4. **Not keg-only, on purpose.** A keg-only frozen formula would need
+   `brew link --force`. Worse, Homebrew links a keg-only versioned formula anyway
+   when it is installed on request with no sibling installed
+   (`auto_link_versioned_keg_only?`), which is what happens on a clean CI runner.
+   The audit that requires `keg_only` on versioned formulae is limited to
+   homebrew-core. Because both formulae declare the conflict, test-bot unlinks the
+   other one before building each, and users get a working `enkaidu` straight after
+   `brew install enkaidu@P`.
 
 Limits:
 
@@ -108,15 +106,16 @@ Limits:
 
 ## Open items
 
-Delete this section once confirmed. The frozen-formula path has not yet run in CI.
+Delete this section once confirmed. The frozen-formula path has not yet passed CI.
 The first release that uses it should confirm:
 
-1. `brew pr-pull` publishes bottles for `enkaidu@P`. Homebrew's documentation does
+1. `brew style` and `brew audit` pass with the symmetric `conflicts_with` and the
+   allowlist file. This follows Homebrew's source; two earlier designs failed here.
+2. test-bot builds both formulae on all three runners, unlinking the other one
+   before each build.
+3. `brew pr-pull` publishes bottles for `enkaidu@P`. Homebrew's documentation does
    not say how an `@` in a formula name appears in the bottle URL and asset name.
-2. With `conflicts_with "enkaidu@P"` in `enkaidu.rb`, test-bot builds both formulae
-   on all three runners. This is derived from Homebrew's source, not yet run.
-3. `brew audit` accepts `keg_only :versioned_formula` in this tap (`brew style` already does).
 4. The commands in the README's "Rolling back" section work on macOS and on Linux.
 
-If the first of these fails, release without the frozen formula (see the README's
+If the third fails, release without the frozen formula (see the README's
 troubleshooting table) and fix it separately.
