@@ -4,8 +4,8 @@
 class Enkaidu < Formula
   desc "CLI tool to use self-hosted AI models for local editing and refinement tasks"
   homepage "https://enkaidu.dev"
-  url "https://github.com/enkaidu-dev/enkaidu/archive/refs/tags/0.9.18.tar.gz"
-  sha256 "c13ccfa7e754a8f118abf9cd7d1328fd3ccd9e61e6b1d6a529d56a56b89ffc84"
+  url "https://github.com/enkaidu-dev/enkaidu/archive/refs/tags/0.9.19.tar.gz"
+  sha256 "e8fa35db178ffcf7c9f7f1f921f08046d0348c900a5dc72bd425fbf025e6aaf8"
   license "MPL-2.0"
 
   bottle do
