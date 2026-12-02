@@ -8,6 +8,8 @@ class EnkaiduAT0918 < Formula
   sha256 "c13ccfa7e754a8f118abf9cd7d1328fd3ccd9e61e6b1d6a529d56a56b89ffc84"
   license "MPL-2.0"
 
+  keg_only :versioned_formula
+
   depends_on "crystal" => :build
   depends_on "node" => :build
   depends_on "bdw-gc"
@@ -18,8 +20,6 @@ class EnkaiduAT0918 < Formula
   depends_on "pcre2"
 
   depends_on "zlib-ng-compat" if OS.linux?
-
-  conflicts_with "enkaidu", because: "both install an enkaidu binary"
 
   def install
     # Build the web UI dist
