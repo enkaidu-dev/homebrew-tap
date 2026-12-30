@@ -8,8 +8,6 @@ class EnkaiduAT0919 < Formula
   sha256 "e8fa35db178ffcf7c9f7f1f921f08046d0348c900a5dc72bd425fbf025e6aaf8"
   license "MPL-2.0"
 
-  keg_only :versioned_formula
-
   depends_on "crystal" => :build
   depends_on "node" => :build
   depends_on "bdw-gc"
