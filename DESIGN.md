@@ -27,7 +27,9 @@ matrix is `ubuntu-latest` (x86_64 Linux), `ubuntu-24.04-arm` (arm64 Linux) and
 `macos-latest` (arm64 macOS). macOS Intel is not built: those builds were slow
 and failed often.
 
-**`publish.yml`** runs when a PR is labelled `pr-pull`. `brew pr-pull` takes the
+**`publish.yml`** is run by hand (`workflow_dispatch`) with a PR number. It does
+not use `pull_request_target`, which GitHub blocks by default in public
+repositories, and Homebrew's `tap-new` template is also dispatched by hand. `brew pr-pull` takes the
 artifacts, uploads the bottles to GitHub Releases on this repo, writes the
 `bottle do ... end` block into each formula, and pushes to `main`. The PR branch
 is then deleted.

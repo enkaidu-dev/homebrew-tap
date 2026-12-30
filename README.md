@@ -88,8 +88,7 @@ Repository layout:
 | `style_exceptions/versioned_formulae_conflicts_allowlist.json` | Names the frozen formula so `brew style` allows its `conflicts_with` (written by the script) |
 | `scripts/freeze_previous.sh` | Creates the frozen formula |
 | `.github/workflows/tests.yml` | Builds and tests bottles on every PR |
-| `.github/workflows/publish.yml` | Publishes the bottles when a PR is labelled `pr-pull` |
-| `docs/*.mermaid` | The two diagrams below, as standalone files |
+| `.github/workflows/publish.yml` | Publishes the bottles; you run it by hand with the PR number |
 
 ### The flow
 
@@ -105,16 +104,16 @@ flowchart TD
     ci["tests.yml builds every formula in the PR<br/>on ubuntu, ubuntu-arm and macos-latest"]:::auto
     green{{"All three runners green?"}}:::gate
     fix["Fix the cause and push again"]:::you
-    label["Add the pr-pull label"]:::you
+    run["Run the brew pr-pull workflow on main<br/>with the PR number"]:::you
     pub["publish.yml runs brew pr-pull:<br/>uploads bottles to GitHub Releases,<br/>writes bottle blocks, pushes to main"]:::auto
     ok{{"pr-pull succeeded?"}}:::gate
-    retry["Remove the label, fix the cause,<br/>add the label again"]:::you
+    retry["Fix the cause"]:::you
     done(["main has enkaidu X and enkaidu@P, both bottled"]):::auto
 
     tag --> branch --> freeze --> bump --> pr --> ci --> green
     green -- no --> fix --> ci
-    green -- yes --> label --> pub --> ok
-    ok -- no --> retry --> label
+    green -- yes --> run --> pub --> ok
+    ok -- no --> retry --> run
     ok -- yes --> done
 
     classDef you stroke:#2563eb,stroke-width:2px
@@ -163,8 +162,13 @@ flowchart TD
    `ubuntu-24.04-arm`, `macos-latest`) must be green. Each builds both
    `enkaidu` and `enkaidu@P`, so expect roughly double the old build time.
 
-7. **Add the `pr-pull` label**, and only after step 6. Labelling early fails,
-   because the bottle artifacts do not exist yet.
+7. **Publish**, and only after step 6. In GitHub: Actions, `brew pr-pull`,
+   Run workflow, branch `main`, then enter the PR number. Optionally enter the PR's
+   latest commit SHA, so that publishing stops if the PR has changed. Or:
+
+   ```sh
+   gh workflow run publish.yml -f pull_request=<number>
+   ```
 
 8. **Check the result.** The `brew pr-pull` run is green; after
    `git switch main && git pull` the bot's commits have added bottle blocks to
@@ -229,7 +233,8 @@ Before and after, for P = 0.9.18:
 
 | Symptom | Cause and fix |
 |---|---|
-| `pr-pull` fails, "no artifacts" | Labelled before CI finished. Remove the label, wait for green, add it again. |
+| `pr-pull` fails, "no artifacts" | Run before CI finished. Wait for green, then run it again. |
+| "GitHub restricts `pull_request_target`" | `publish.yml` on `main` is the old label-triggered version. It must use `workflow_dispatch`. |
 | `has unbottled dependencies, so a bottle will not be built` | A `depends_on` formula has no bottle for that runner's OS and architecture. The log does not say which; check each with `brew info`. |
 | `brew linkage --test` fails with "Indirect dependencies with linkage" | The binary links libraries that are not declared. Add a `depends_on` for each one listed (this is how `openssl@4` and `zlib-ng-compat` got there). It returns whenever Homebrew moves a library to a new major version. |
 | Pushed to `main` by mistake | `git revert <sha>`, push, then redo it from a branch. |
