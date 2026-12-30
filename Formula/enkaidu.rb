@@ -26,7 +26,7 @@ class Enkaidu < Formula
 
   depends_on "zlib-ng-compat" if OS.linux?
 
-  conflicts_with "enkaidu@0.9.18", because: "both install the enkaidu executable"
+  conflicts_with "enkaidu@0.9.19", because: "both install the enkaidu executable"
 
   def install
     # Build the web UI dist
