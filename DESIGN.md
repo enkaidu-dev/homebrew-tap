@@ -105,9 +105,3 @@ Limits:
 - **The `install` recipe** works around the app's `shards` post-install step
   (`mime_map` code generation is run by hand). Revisit it if the app's build
   changes.
-
-## Open items
-
-Delete this section once confirmed:
-
-- The commands in the README's "Rolling back" section work on macOS and on Linux.
