@@ -21,6 +21,8 @@ class EnkaiduAT0919 < Formula
 
   depends_on "zlib-ng-compat" if OS.linux?
 
+  conflicts_with "enkaidu", because: "both install the enkaidu executable"
+
   def install
     # Build the web UI dist
     system("cd webui && npm i && npm run build && cd ..")
