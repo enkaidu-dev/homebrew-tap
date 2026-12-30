@@ -8,6 +8,13 @@ class EnkaiduAT0919 < Formula
   sha256 "e8fa35db178ffcf7c9f7f1f921f08046d0348c900a5dc72bd425fbf025e6aaf8"
   license "MPL-2.0"
 
+  bottle do
+    root_url "https://github.com/enkaidu-dev/homebrew-tap/releases/download/enkaidu@0.9.19-0.9.19"
+    sha256 arm64_tahoe:  "b1e9959730649516e3f8492394c55c5d5008f8396bf9e8f121fef344986b417b"
+    sha256 arm64_linux:  "0958ae1b13ae8014f2763e2b565b1438eda1302dc305074420d86a3429d4d367"
+    sha256 x86_64_linux: "4b149f53f9a0e8921aa39be1d2b28e7d1397b75b908c390e7ce6e6b3f7680602"
+  end
+
   depends_on "crystal" => :build
   depends_on "node" => :build
   depends_on "bdw-gc"
