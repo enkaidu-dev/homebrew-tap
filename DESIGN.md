@@ -106,16 +106,6 @@ Limits:
 
 ## Open items
 
-Delete this section once confirmed. The frozen-formula path has not yet passed CI.
-The first release that uses it should confirm:
+Delete this section once confirmed:
 
-1. `brew style` and `brew audit` pass with the symmetric `conflicts_with` and the
-   allowlist file. This follows Homebrew's source; two earlier designs failed here.
-2. test-bot builds both formulae on all three runners, unlinking the other one
-   before each build.
-3. `brew pr-pull` publishes bottles for `enkaidu@P`. Homebrew's documentation does
-   not say how an `@` in a formula name appears in the bottle URL and asset name.
-4. The commands in the README's "Rolling back" section work on macOS and on Linux.
-
-If the third fails, release without the frozen formula (see the README's
-troubleshooting table) and fix it separately.
+- The commands in the README's "Rolling back" section work on macOS and on Linux.
