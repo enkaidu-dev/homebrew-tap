@@ -1,13 +1,20 @@
 name: brew pr-pull
 
 on:
-  pull_request_target:
-    types:
-      - labeled
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Pull request number
+        required: true
+      head_sha:
+        description: Expected pull request head commit SHA (optional)
+        required: false
+
+permissions: {}
 
 jobs:
   pr-pull:
-    if: contains(github.event.pull_request.labels.*.name, 'pr-pull')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     permissions:
       actions: read
@@ -28,8 +35,9 @@ jobs:
       - name: Pull bottles
         env:
           HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PULL_REQUEST: ${{ github.event.pull_request.number }}
-        run: brew pr-pull --debug --tap="$GITHUB_REPOSITORY" "$PULL_REQUEST"
+          HEAD_SHA: ${{ inputs.head_sha }}
+          PULL_REQUEST: ${{ inputs.pull_request }}
+        run: brew pr-pull --debug --tap="$GITHUB_REPOSITORY" ${HEAD_SHA:+--head-sha="$HEAD_SHA"} "$PULL_REQUEST"
 
       - name: Push commits
         uses: Homebrew/actions/git-try-push@main
@@ -37,7 +45,12 @@ jobs:
           branch: main
 
       - name: Delete branch
-        if: github.event.pull_request.head.repo.fork == false
         env:
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: git push --delete origin "$BRANCH"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PULL_REQUEST: ${{ inputs.pull_request }}
+        run: |
+          branch=$(gh pr view "$PULL_REQUEST" --repo "$GITHUB_REPOSITORY" \
+            --json headRefName,isCrossRepository --jq 'select(.isCrossRepository | not) | .headRefName')
+          if [[ -n "$branch" ]]; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
+          fi
