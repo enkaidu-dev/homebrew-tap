@@ -180,9 +180,11 @@ flowchart TD
 
    Watch that each install downloads a bottle instead of compiling.
 
-The first release that freezes a formula is the first time that path runs in CI.
-Check the "Open items" list in [DESIGN.md](DESIGN.md) afterwards and delete it
-once confirmed.
+Before pushing changes to the script, check it the way CI does:
+
+```sh
+brew style --fix scripts/freeze_previous.sh
+```
 
 ### What the freeze script does
 
@@ -236,6 +238,6 @@ Before and after, for P = 0.9.18:
 | `brew style` says versioned formulae should not use `conflicts_with` | `style_exceptions/versioned_formulae_conflicts_allowlist.json` is missing or does not list `enkaidu@P`. Rerun the script or add the name by hand. |
 | `brew audit` says "Formula enkaidu@P should also have a conflict declared with enkaidu" (or the reverse) | Audit wants each side to declare the conflict. Both `conflicts_with` lines must be present: `enkaidu@P` names `enkaidu`, and `enkaidu` names `enkaidu@P`. |
 | Install of `enkaidu` fails with "Could not symlink bin/enkaidu ... belongs to enkaidu@P" | `enkaidu.rb` lacks `conflicts_with "enkaidu@P"` (or names the wrong version). test-bot only unlinks the frozen formula if the current one declares the conflict. |
-| `brew style` fails on `scripts/freeze_previous.sh` | The tap lints scripts with ShellCheck (all optional checks on) and `shfmt`. Use `[[ ]]` for tests, braces on every variable (`${x}`), and no `if` or `for` blocks (`then` and `do` placement is enforced). Check locally with `shellcheck --enable=all scripts/freeze_previous.sh`; `brew style --fix` applies the formatting. |
+| `brew style` fails on `scripts/freeze_previous.sh` | The tap lints scripts with ShellCheck (all optional checks on) and `shfmt`. Use `[[ ]]` for tests, braces on every variable (`${x}`), a function's `{` on its own line, and a newline at end of file. `brew style --fix scripts/freeze_previous.sh` applies the formatting. The rules change as Homebrew updates. |
 
 More background, and why the rollback is built this way: [DESIGN.md](DESIGN.md).
