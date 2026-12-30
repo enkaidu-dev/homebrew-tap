@@ -16,7 +16,8 @@
 
 set -euo pipefail
 
-die() {
+die()
+{
   echo "error: ${*}" >&2
   exit 1
 }
@@ -37,7 +38,8 @@ main=Formula/enkaidu.rb
 #   2. Insert CONFLICT and a blank line before "def install".
 #   3. If CLASS is given (the frozen copy): drop the bottle block and the blank
 #      line after it, and rename "class Enkaidu" to CLASS.
-rewrite() {
+rewrite()
+{
   awk -v cls="${3}" -v conf="${4}" '
     skipblank && $0 == "" { skipblank = 0; next }
     { skipblank = 0 }
